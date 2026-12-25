@@ -2,6 +2,21 @@
 
 A complete implementation of **Twiggy Commerce API**, the authenticated remote **Streamable HTTP MCP server (`/mcp`)**, and **Genie**, Twiggy's streaming AI ordering web app — all backed by the official `twiggy_genie_v1` dataset (**120 restaurants `R001`–`R120`**, **3,000 dishes `D0001`–`D3000`**, 6 cities, and 40 sample intents).
 
+## Live Deployment
+
+- **Genie Web App:** https://twiggy-ai-ordering.vercel.app
+- **Remote MCP Endpoint:** `https://twiggy-ai-ordering.vercel.app/mcp` (Streamable HTTP, `POST`, Bearer JWT)
+- **Eval Token Endpoint:** `POST https://twiggy-ai-ordering.vercel.app/api/eval/token`
+- **Health Check:** https://twiggy-ai-ordering.vercel.app/api/health
+- **Public GitHub Repo:** https://github.com/sakshi89017/twiggy-ai-ordering
+
+```bash
+# Quick test token against the live deployment:
+curl -X POST https://twiggy-ai-ordering.vercel.app/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
 ## Architecture
 
 - **Single server (`http://localhost:4000`)** built with Express 5, TypeScript (`tsx`), and PostgreSQL 16 (embedded **PGlite** by default so zero setup is required, or external Postgres / Neon / Supabase via `DATABASE_URL`).
@@ -110,4 +125,4 @@ npm run eval  # Runs all 40 intents end-to-end against /api/eval/token + /api/ge
 | Avg latency | **178 ms** |
 | Total est. cost | **$0.00** (local planner; live LLM usage reports token cost per run) |
 
-> Set `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `OPENAI_API_KEY` in `.env` and re-run `npm run eval` to benchmark with your chosen LLM.
+> **Honest note:** The numbers above are from the built-in deterministic local planner executing real tool calls over `/mcp` (hence `$0.00` cost and `178 ms` latency). Set `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, or `OPENAI_API_KEY` in `.env` and re-run `npm run eval` to benchmark with a hosted LLM.

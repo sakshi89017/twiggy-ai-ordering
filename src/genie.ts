@@ -1,7 +1,9 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { q } from './db.ts';
 import { getUserProfile, type UserProfile } from './auth.ts';
+import { createTwiggyMcpServer } from './mcp.ts';
 import { HIGH_VALUE_THRESHOLD, normalizeAllergen } from './safety.ts';
 
 export interface ToolTrace {
@@ -336,10 +338,26 @@ export async function runGenieChat(opts: {
   }
 
   const client = new Client({ name: 'genie-web-agent', version: '1.0.0' });
-  const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${opts.port}/mcp`), {
-    requestInit: { headers: { Authorization: `Bearer ${opts.bearerToken}` } },
-  });
-  await client.connect(transport);
+  let closeMcp: () => Promise<void>;
+
+  // On serverless (Vercel), connect directly to the same MCP server via InMemoryTransport;
+  // locally, connect over HTTP to /mcp with the user's Bearer token.
+  if (opts.port > 0 && !process.env.VERCEL) {
+    const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${opts.port}/mcp`), {
+      requestInit: { headers: { Authorization: `Bearer ${opts.bearerToken}` } },
+    });
+    await client.connect(transport);
+    closeMcp = async () => { await transport.close().catch(() => {}); await client.close().catch(() => {}); };
+  } else {
+    const mcpServer = createTwiggyMcpServer(opts.userId);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await mcpServer.connect(serverTransport);
+    await client.connect(clientTransport);
+    closeMcp = async () => {
+      await client.close().catch(() => {});
+      await mcpServer.close().catch(() => {});
+    };
+  }
 
   try {
     let out: { reply: string; costUsd: number; order?: any; pendingConfirmationId?: string | null };
@@ -369,7 +387,6 @@ export async function runGenieChat(opts: {
     emit({ type: 'done', data: result });
     return result;
   } finally {
-    await transport.close().catch(() => {});
-    await client.close().catch(() => {});
+    await closeMcp();
   }
 }

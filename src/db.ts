@@ -4,15 +4,23 @@ import pg from 'pg';
 
 const url = process.env.DATABASE_URL;
 
-type Queryable = {
+export type DbClient = {
   query: (sql: string, p?: unknown[]) => Promise<{ rows: any[] }>;
-  connect: () => Promise<{ query: (sql: string, p?: unknown[]) => Promise<{ rows: any[] }>; release: () => void }>;
+  release: () => void;
+};
+
+type PoolLike = {
+  query: (sql: string, p?: unknown[]) => Promise<{ rows: any[] }>;
+  connect: () => Promise<DbClient>;
   end: () => Promise<void>;
 };
 
-async function createPglitePool(): Promise<Queryable> {
+let poolPromise: Promise<PoolLike> | null = null;
+
+async function createPglitePool(): Promise<PoolLike> {
   const { PGlite } = await import('@electric-sql/pglite');
-  const dataDir = process.env.PGLITE_DIR ?? (url?.startsWith('pglite:') ? url.slice('pglite:'.length) : 'data/pgdata');
+  const defaultDir = process.env.VERCEL ? '/tmp/twiggy-pgdata' : 'data/pgdata';
+  const dataDir = process.env.PGLITE_DIR ?? (url?.startsWith('pglite:') ? url.slice('pglite:'.length) : defaultDir);
   mkdirSync(dirname(dataDir), { recursive: true });
   const db = new PGlite(dataDir);
   await db.waitReady;
@@ -32,25 +40,32 @@ async function createPglitePool(): Promise<Queryable> {
     connect: async () => {
       let release!: () => void;
       const prev = lock;
-      lock = new Promise<void>(r => { release = r; });
+      lock = new Promise<void>((r) => { release = r; });
       await prev;
       let released = false;
       return {
         query: execQuery,
-        release: () => {
-          if (!released) {
-            released = true;
-            release();
-          }
-        },
+        release: () => { if (!released) { released = true; release(); } },
       };
     },
     end: () => db.close(),
   };
 }
 
-export const pool: Queryable = url && /^postgres(ql)?:\/\//.test(url)
-  ? new pg.Pool({ connectionString: url })
-  : await createPglitePool();
+function getPool(): Promise<PoolLike> {
+  if (!poolPromise) {
+    poolPromise =
+      url && /^postgres(ql)?:\/\//.test(url)
+        ? Promise.resolve(new pg.Pool({ connectionString: url }) as unknown as PoolLike)
+        : createPglitePool();
+  }
+  return poolPromise;
+}
+
+export const pool = {
+  query: async (sql: string, p?: unknown[]) => (await getPool()).query(sql, p),
+  connect: async () => (await getPool()).connect(),
+  end: async () => { if (poolPromise) await (await poolPromise).end(); poolPromise = null; },
+};
 
 export const q = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows;

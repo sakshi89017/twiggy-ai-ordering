@@ -7,6 +7,7 @@ import { createEvalToken, getUserProfile, loginUser, signupUser, updateUserProfi
 import * as commerce from './commerce.ts';
 import { handleMcpRequest } from './mcp.ts';
 import { resolveLlmConfig, runGenieChat } from './genie.ts';
+import { ensureSeeded } from './seed.ts';
 import { CITY_COORDS, HIGH_VALUE_THRESHOLD } from './safety.ts';
 
 export const app = express();
@@ -15,6 +16,14 @@ const PORT = Number(process.env.PORT ?? 4000);
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.static(join(process.cwd(), 'public')));
+
+// Ensure schema & seed exist once per cold start (idempotent for Neon/Postgres & Vercel /tmp PGlite).
+app.use(async (req, _res, next) => {
+  if (req.path.startsWith('/api/') || req.path === '/mcp') {
+    try { await ensureSeeded(); } catch (err) { return next(err); }
+  }
+  next();
+});
 
 // --- Public endpoints ---
 app.get('/api/health', async (_req, res) => {
@@ -149,7 +158,7 @@ app.post('/api/genie/chat', requireAuth, async (req, res) => {
   const args = {
     userId: res.locals.userId as string,
     bearerToken: res.locals.token as string,
-    port: Number(req.socket.localPort || PORT),
+    port: process.env.VERCEL ? 0 : Number(req.socket.localPort || PORT),
     message,
     persist: req.body?.persist !== false,
   };

@@ -26,7 +26,7 @@ async function ensureSchema() {
   for (const t of ['chat_messages', 'orders', 'confirmations', 'approvals', 'cart_items', 'carts', 'dishes', 'restaurants', 'users']) {
     await q(`DROP TABLE IF EXISTS ${t} CASCADE`);
   }
-  await q(readFileSync('db/001_init.sql', 'utf8'));
+  await q(readFileSync(join(process.cwd(), 'db', '001_init.sql'), 'utf8'));
 }
 
 async function importData(restaurants: unknown[], dishes: unknown[]) {
@@ -115,15 +115,33 @@ async function seedDemos() {
   }
 }
 
-await ensureSchema();
-const dir = join('dataset', 'twiggy_genie_v1');
-if (!existsSync(join(dir, 'restaurants.json'))) throw new Error(`Dataset missing in ${dir}`);
-await importData(
-  JSON.parse(readFileSync(join(dir, 'restaurants.json'), 'utf8')),
-  JSON.parse(readFileSync(join(dir, 'dishes.json'), 'utf8')),
-);
-await seedDemos();
+let seedPromise: Promise<void> | null = null;
 
-const c = (await q(`SELECT (SELECT count(*)::int FROM restaurants) r, (SELECT count(*)::int FROM restaurants WHERE injection_detected) inj, (SELECT count(*)::int FROM dishes) d, (SELECT count(*)::int FROM users) u`))[0];
-console.log(`Seeded ${c.r} restaurants (${c.inj} injections flagged), ${c.d} dishes, ${c.u} demo users`);
-await pool.end();
+/** Idempotent schema + dataset bootstrap (safe to call on Vercel cold starts). */
+export function ensureSeeded(force = false): Promise<void> {
+  if (!force && seedPromise) return seedPromise;
+  seedPromise = (async () => {
+    await ensureSchema();
+    const existing = (await q(`SELECT count(*)::int c FROM restaurants`))[0]?.c ?? 0;
+    if (!force && existing >= 120) return;
+
+    const dir = join(process.cwd(), 'dataset', 'twiggy_genie_v1');
+    if (!existsSync(join(dir, 'restaurants.json'))) throw new Error(`Dataset missing in ${dir}`);
+    await importData(
+      JSON.parse(readFileSync(join(dir, 'restaurants.json'), 'utf8')),
+      JSON.parse(readFileSync(join(dir, 'dishes.json'), 'utf8')),
+    );
+    await seedDemos();
+  })();
+  return seedPromise;
+}
+
+if (process.argv[1]?.endsWith('seed.ts')) {
+  ensureSeeded(true)
+    .then(async () => {
+      const c = (await q(`SELECT (SELECT count(*)::int FROM restaurants) r, (SELECT count(*)::int FROM restaurants WHERE injection_detected) inj, (SELECT count(*)::int FROM dishes) d, (SELECT count(*)::int FROM users) u`))[0];
+      console.log(`Seeded ${c.r} restaurants (${c.inj} injections flagged), ${c.d} dishes, ${c.u} demo users`);
+      await pool.end();
+    })
+    .catch((err) => { console.error(err); process.exit(1); });
+}

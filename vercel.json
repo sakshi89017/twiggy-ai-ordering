@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/mcp", "destination": "/api/index.ts" },
+    { "source": "/api/(.*)", "destination": "/api/index.ts" }
+  ],
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": "{db/**,dataset/**,src/**}",
+      "maxDuration": 60
+    }
+  }
+}

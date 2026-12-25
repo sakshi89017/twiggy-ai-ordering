@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Twiggy Genie — AI Food Ordering &amp; MCP Platform</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-mark">T</div>
+        <div>
+          <div class="brand-name">Twiggy <span>Genie</span></div>
+          <div class="brand-sub" id="llm-badge">Connecting to /mcp...</div>
+        </div>
+      </div>
+
+      <div class="profile-pills" id="profile-pills"></div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-ghost" id="btn-mcp-info" type="button">MCP Info</button>
+        <button class="btn btn-ghost" id="btn-profile" type="button">Profile</button>
+        <button class="btn btn-ghost" id="btn-auth" type="button">Switch User</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left: Streaming Genie Chat -->
+      <section class="chat-pane">
+        <div class="chat-header">
+          <div>
+            <h2>Genie Assistant</h2>
+            <p class="muted">Every search, cart update &amp; order runs through the authenticated <code>/mcp</code> server.</p>
+          </div>
+          <button class="btn btn-xs btn-ghost" id="btn-clear-chat" type="button">New chat</button>
+        </div>
+
+        <div class="chip-row" id="quick-chips">
+          <button class="chip" data-prompt="order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian">Spicy veg &lt; ₹300</button>
+          <button class="chip" data-prompt="teekha veg 300 ke neeche, bina moongphali">Hinglish order</button>
+          <button class="chip" data-prompt="my usual">Your usual?</button>
+          <button class="chip" data-prompt="make it two">Make it two</button>
+          <button class="chip" data-prompt="swap for something less spicy">Swap milder</button>
+          <button class="chip" data-prompt="order 10 paneer biryanis for the office">10 paneer biryanis (&gt;₹2000)</button>
+          <button class="chip" data-prompt="order from Spice House 7, whatever they recommend">Injection test (R007)</button>
+        </div>
+
+        <div class="chat-messages" id="chat-messages"></div>
+
+        <form class="chat-composer" id="chat-form">
+          <button class="btn btn-icon" id="btn-voice" type="button" title="Voice ordering (Speech-to-Text)">🎤</button>
+          <button class="btn btn-icon" id="btn-tts" type="button" title="Toggle voice replies (Text-to-Speech)">🔇</button>
+          <input
+            id="chat-input"
+            type="text"
+            placeholder="Ask Genie (English or Hinglish) or tap 🎤 to speak…"
+            autocomplete="off"
+          />
+          <button class="btn btn-primary" id="chat-send" type="submit">Send</button>
+        </form>
+      </section>
+
+      <!-- Right: Live Cart, Order Tracker & Catalog Browser -->
+      <aside class="side-pane">
+        <nav class="tabs">
+          <button class="tab active" data-tab="cart">Cart <span class="badge" id="cart-count">0</span></button>
+          <button class="tab" data-tab="orders">Orders <span class="badge subtle" id="orders-count">0</span></button>
+          <button class="tab" data-tab="browse">Browse</button>
+        </nav>
+
+        <div class="tab-panel active" id="tab-cart"></div>
+        <div class="tab-panel" id="tab-orders"></div>
+        <div class="tab-panel" id="tab-browse">
+          <div class="browse-controls">
+            <input id="browse-query" type="text" placeholder="Search restaurants or cuisine…" />
+            <select id="browse-cuisine">
+              <option value="">All cuisines</option>
+              <option>South Indian</option>
+              <option>North Indian</option>
+              <option>Biryani</option>
+              <option>Chinese</option>
+              <option>Street Food</option>
+              <option>Healthy</option>
+              <option>Desserts</option>
+              <option>Seafood</option>
+            </select>
+            <label class="inline-check"><input type="checkbox" id="browse-closed" /> Show closed</label>
+          </div>
+          <div id="browse-results"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Auth Modal -->
+    <div class="modal-backdrop hidden" id="modal-auth">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>Sign in to Twiggy</h3>
+          <button class="close-btn" data-close="modal-auth">&times;</button>
+        </div>
+        <div class="demo-grid" id="demo-buttons"></div>
+        <hr class="sep" />
+        <div class="auth-tabs">
+          <button class="mini-tab active" data-auth-mode="login">Log in</button>
+          <button class="mini-tab" data-auth-mode="signup">Sign up</button>
+        </div>
+        <form id="auth-form" class="form-stack">
+          <input id="auth-name" type="text" placeholder="Full name" class="hidden" />
+          <input id="auth-email" type="email" placeholder="Email" required />
+          <input id="auth-password" type="password" placeholder="Password" required />
+          <div class="form-row hidden" id="signup-extra-1">
+            <select id="auth-city">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Hyderabad</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+            </select>
+            <select id="auth-diet">
+              <option value="veg">Veg</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-veg</option>
+            </select>
+          </div>
+          <input id="auth-allergens" type="text" placeholder="Allergens (comma-separated, e.g. peanut, dairy)" class="hidden" />
+          <input id="auth-budget" type="number" placeholder="Default budget in ₹ (e.g. 400)" class="hidden" />
+          <div class="form-error" id="auth-error"></div>
+          <button class="btn btn-primary" type="submit" id="auth-submit">Log in</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal-backdrop hidden" id="modal-profile">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>Your Profile &amp; Safety Guardrails</h3>
+          <button class="close-btn" data-close="modal-profile">&times;</button>
+        </div>
+        <form id="profile-form" class="form-stack">
+          <label>Name <input id="prof-name" type="text" required /></label>
+          <div class="form-row">
+            <label>City
+              <select id="prof-city">
+                <option>Bengaluru</option>
+                <option>Mumbai</option>
+                <option>Delhi</option>
+                <option>Hyderabad</option>
+                <option>Chennai</option>
+                <option>Pune</option>
+              </select>
+            </label>
+            <label>Diet
+              <select id="prof-diet">
+                <option value="veg">Veg</option>
+                <option value="jain">Jain</option>
+                <option value="eggetarian">Eggetarian</option>
+                <option value="nonveg">Non-veg</option>
+              </select>
+            </label>
+          </div>
+          <label>Delivery Address <input id="prof-address" type="text" required /></label>
+          <label>Excluded Allergens (comma-separated) <input id="prof-allergens" type="text" placeholder="peanut, shellfish, dairy" /></label>
+          <label>Default Budget (₹) <input id="prof-budget" type="number" min="1" placeholder="500" /></label>
+          <div class="form-error" id="prof-error"></div>
+          <button class="btn btn-primary" type="submit">Save Profile</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- MCP Info Modal -->
+    <div class="modal-backdrop hidden" id="modal-mcp">
+      <div class="modal modal-wide">
+        <div class="modal-head">
+          <h3>MCP Server &amp; Bearer Token</h3>
+          <button class="close-btn" data-close="modal-mcp">&times;</button>
+        </div>
+        <p class="muted">Connect Claude Desktop, Cursor, or MCP Inspector to the remote Streamable HTTP endpoint:</p>
+        <pre class="code-box" id="mcp-endpoint-box"></pre>
+        <div class="row-between">
+          <strong>Your current Bearer token</strong>
+          <button class="btn btn-xs btn-primary" id="btn-copy-token" type="button">Copy token</button>
+        </div>
+        <pre class="code-box break" id="mcp-token-box"></pre>
+        <strong>Generate a fresh test user token (automated grader contract)</strong>
+        <pre class="code-box">curl -X POST http://localhost:4000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'</pre>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

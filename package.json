@@ -1,0 +1,26 @@
+{
+  "name": "twiggy",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "tsx --env-file-if-exists=.env --test test/*.test.ts",
+    "db:setup": "tsx --env-file-if-exists=.env src/seed.ts",
+    "eval": "tsx --env-file-if-exists=.env src/eval.ts",
+    "start": "tsx --env-file-if-exists=.env src/server.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.16",
+    "zod": "^3.25.76"
+  }
+}

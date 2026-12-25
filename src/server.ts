@@ -190,3 +190,5 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 if (process.argv[1]?.endsWith('server.ts')) {
   app.listen(PORT, () => console.log(`Twiggy + MCP (/mcp) + Genie UI listening on http://localhost:${PORT} [LLM: ${resolveLlmConfig().provider}]`));
 }
+
+export default app;

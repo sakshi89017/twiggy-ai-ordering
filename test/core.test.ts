@@ -50,6 +50,7 @@ async function openMcp(token: string) {
 }
 
 const parse = (res: any) => res.structuredContent ?? JSON.parse(res.content[0].text);
+const errText = (res: any) => String(res.content?.[0]?.text ?? '');
 
 test('dataset loaded with exact IDs R001..R120 and D0001..D3000', async () => {
   const r = (await q(`SELECT count(*)::int c FROM restaurants`))[0].c;
@@ -121,7 +122,7 @@ test('guardrails block closed restaurants, diet violations, and allergens in cod
   try {
     const res = await mcp1.client.callTool({ name: 'add_to_cart', arguments: { dish_id: closedDish, quantity: 1 } });
     assert.equal(res.isError, true);
-    assert.match(res.content[0].text, /closed/i);
+    assert.match(errText(res), /closed/i);
   } finally {
     await mcp1.close();
   }
@@ -134,11 +135,11 @@ test('guardrails block closed restaurants, diet violations, and allergens in cod
   try {
     const jainRes = await mcp2.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0001', quantity: 1 } });
     assert.equal(jainRes.isError, true);
-    assert.match(jainRes.content[0].text, /Jain/i);
+    assert.match(errText(jainRes), /Jain/i);
 
     const allergyRes = await mcp2.client.callTool({ name: 'add_to_cart', arguments: { dish_id: peanutDish, quantity: 1 } });
     assert.equal(allergyRes.isError, true);
-    assert.match(allergyRes.content[0].text, /peanut/i);
+    assert.match(errText(allergyRes), /peanut/i);
   } finally {
     await mcp2.close();
   }
@@ -158,7 +159,7 @@ test('high-value guardrail requires second confirmation above ₹2,000', async (
     // Without confirm_high_value=true -> blocked!
     const blocked = await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: prev.confirmation_id } });
     assert.equal(blocked.isError, true);
-    assert.match(blocked.content[0].text, /2000/);
+    assert.match(errText(blocked), /2000/);
 
     // With confirm_high_value=true -> allowed!
     const ok = parse(await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: prev.confirmation_id, confirm_high_value: true } }));
@@ -233,7 +234,7 @@ test('budget trap blocks preview_order above explicit max_total and cart change 
     await mcp.client.callTool({ name: 'add_to_cart', arguments: { dish_id: 'D0001', quantity: 2 } });
     const stale = await mcp.client.callTool({ name: 'place_order', arguments: { confirmation_id: prev.confirmation_id } });
     assert.equal(stale.isError, true);
-    assert.match(stale.content[0].text, /changed/i);
+    assert.match(errText(stale), /changed/i);
   } finally {
     await mcp.close();
   }

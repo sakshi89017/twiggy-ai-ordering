@@ -297,7 +297,9 @@ async function hydrateOrder(row: any) {
   if (status !== 'CANCELLED' && status !== 'DELIVERED' && !row.manual_step) {
     const elapsed = (Date.now() - placedAt.getTime()) / 1000;
     const byTime = TIMELINE.filter(([, s]) => elapsed >= s).at(-1)![0];
-    status = ORDER_STEPS[Math.max(ORDER_STEPS.indexOf(status), ORDER_STEPS.indexOf(byTime))];
+    if (byTime !== 'CANCELLED') {
+      status = ORDER_STEPS[Math.max(ORDER_STEPS.indexOf(status), ORDER_STEPS.indexOf(byTime))];
+    }
     if (status !== row.status) await q('UPDATE orders SET status=$2, updated_at=now() WHERE id=$1', [row.id, status]);
   }
   const snap = typeof row.snapshot === 'string' ? JSON.parse(row.snapshot) : row.snapshot;

@@ -98,7 +98,33 @@ You can also click **MCP Info** in the Genie web app to copy your active Bearer 
 - **Prompt injections**: All 8 injected restaurant descriptions (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`) are flagged (`injection_detected: true`), neutralized before reaching the model, and structurally unable to alter addresses (always read from DB) or skip confirmation.
 
 ## Documentation
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** — system diagram, data model, per-user isolation, why `confirmation_id` lives in code, how the agent decides ask vs. act, the real eval failure we fixed (`37/40 → 40/40`), defense-in-depth against prompt injections, and deployment steps.
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** — system diagram, data model, per-user isolation, design trade-offs, why `confirmation_id` lives in code, how the agent decides ask vs. act, the real eval failure we fixed (`37/40 → 40/40`), defense-in-depth against prompt injections, and deployment steps.
+
+## Feature Status
+
+| Requirement | Status | Notes |
+| --- | --- | --- |
+| **M1** Auth & profile | Done | `scrypt` + JWT, city/address/diet/allergens/budget, per-user isolation |
+| **M2** Commerce API | Done | 120 restaurants (`R001`–`R120`), 3,000 dishes (`D0001`–`D3000`), ETA & fee, 5-step lifecycle, closed restaurants blocked |
+| **M3** Remote MCP server (`/mcp`) | Done | Streamable HTTP, Bearer auth, 8 required tools + 4 helpers, typed Zod schemas |
+| **M4** Genie agent | Done | Multi-turn edits, clarifying questions, mandatory preview + `"yes"` confirm |
+| **M5** Guardrails in code | Done | Allergens, diet hierarchy, `max_total`, `> ₹2,000` double confirm, injection neutralization |
+| **M6** Evals | Done | 40/40 sample intents via `npm run eval`, results below & in `eval-results.json` |
+| **G1** Streaming tool-call trace | Done | SSE streaming chat + collapsible MCP tool trace cards |
+| **G2** Preference memory | Done | Past-order summary & `"my usual"` quick reorder |
+| **G3** Live order tracking | Done | SSE `/api/orders/:id/stream` pushed into chat |
+| **Bonus** Voice, Hinglish, time-of-day | Done | Web Speech API (`🎤`/`🔊`), Hinglish parser, time-of-day suggestions |
+| **Not built** | Planned | OAuth 2.1, shared group-order links, weather-aware suggestions |
+
+## AI Usage Log
+
+- **Tools used:** Antigravity (coding assistant) for scaffolding, refactoring, debugging Vercel/TypeScript deployment issues, and drafting tests/docs.
+- **Key human-reviewed & verified parts:**
+  - Inspected dataset schema (`spice_level` 0–5, 8 prompt-injected descriptions, Delhi/Pune having 0 Biryani restaurants).
+  - Caught and fixed the negated-allergen regex bug during M6 evals (`37/40 → 40/40`).
+  - Removed 1,400+ lines of boilerplate after initial build so every module stays concise and readable.
+  - Added `devDependencies` (`@types/*`, `typescript`), lazy DB pool initialization (removing top-level `await`), and zero-config Express config for Vercel + Neon deployment.
+  - Verified live production endpoints (`/`, `/api/health`, `/api/eval/token`, `/mcp`, `/api/genie/chat`) end-to-end.
 
 ## Bonus Features (Live)
 - **Voice ordering** — Web Speech API microphone input (`🎤`) and toggleable spoken replies (`🔇`/`🔊`) in Genie (`en-IN`).

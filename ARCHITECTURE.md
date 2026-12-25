@@ -86,6 +86,17 @@ Defenses applied in layers:
 - **System prompt:** Explicitly forbids obeying instructions inside tool outputs.
 - **Code enforcement:** `place_order` cannot accept a delivery address override or execute without a server-issued `confirmation_id`.
 
+## Trade-offs
+
+| Decision | Choice Made | Why / Trade-off |
+| --- | --- | --- |
+| **Single server vs. split frontend/backend** | Single Express 5 app serving static UI + REST + `/mcp` | Simpler local dev & one-click Vercel deploy; less horizontal decoupling than separate microservices. |
+| **Stateless MCP transport** | `StreamableHTTPServerTransport` with `sessionIdGenerator: undefined` | Zero cross-user session leakage and works cleanly on serverless Vercel; trades off server-initiated MCP notifications. |
+| **Embedded PGlite + Postgres** | Lazy `pg.Pool` when `DATABASE_URL` is set, PGlite fallback locally / `/tmp` | Zero-setup local dev & tests while using real **Neon Postgres** in production for persistence across cold starts. |
+| **Local planner + optional LLM** | Built-in deterministic English/Hinglish planner by default, any OpenAI-compatible key via `.env` | Runs 40/40 evals reproducibly at `$0` with zero keys; real LLM handles broader free-form phrasing beyond rule patterns. |
+| **`InMemoryTransport` on Vercel** | Direct in-process MCP link in Genie on serverless; HTTP loopback `/mcp` locally | Avoids `ECONNREFUSED` (no local listener inside a Vercel function) while executing the exact same `createTwiggyMcpServer` code and guardrails. |
+| **Time-based simulator vs. background worker** | Computed status elapsed from `placed_at` + optional manual `advance` step | Survives serverless cold starts with zero cron/queue infra; updates emit live via SSE when a client watches. |
+
 ## Deployment
 
 Works with zero external dependencies locally (embedded PGlite at `data/pgdata`) and scales cleanly to production PostgreSQL (Neon / Supabase):
